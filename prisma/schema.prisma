@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id                String     @id @default(uuid())
+  email             String     @unique
+  password          String
+  name              String
+  role              String
+  department        String?
+  active            Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  createdDocuments  Document[] @relation("CreatedBy")
+  issuedDocuments   Document[] @relation("IssuedBy")
+  auditLogs         AuditLog[]
+  signatures        Signature[]
+  workflowActions   WorkflowAction[]
+}
+
+model DocumentType {
+  id          String     @id @default(uuid())
+  type        String     @unique
+  description String
+  createdAt   DateTime   @default(now())
+  documents   Document[]
+}
+
+model Document {
+  id                String        @id @default(uuid())
+  title             String
+  documentNumber    String        @unique
+  version           String
+  dateCreated       DateTime      @default(now())
+  createdById       String
+  createdBy         User          @relation("CreatedBy", fields: [createdById], references: [id])
+  dateOfIssue       DateTime?
+  issuedById        String?
+  issuedBy          User?         @relation("IssuedBy", fields: [issuedById], references: [id])
+  issuerRole        String?
+  effectiveFrom     DateTime?
+  dateOfNextIssue   DateTime?
+  documentTypeId    String
+  documentType      DocumentType  @relation(fields: [documentTypeId], references: [id])
+  category          String
+  securityLevel     String
+  status            String        @default("Draft")
+  content           String?
+  filePath          String?
+  updatedAt         DateTime      @updatedAt
+  auditLogs         AuditLog[]
+  signatures        Signature[]
+  workflows         Workflow[]
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  documentId  String
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  action      String
+  changes     String
+  ipAddress   String?
+  userAgent   String?
+  timestamp   DateTime @default(now())
+}
+
+model Signature {
+  id          String   @id @default(uuid())
+  documentId  String
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  signedAt    DateTime @default(now())
+  reason      String
+  meaning     String
+  hash        String
+  ipAddress   String?
+  verified    Boolean  @default(true)
+}
+
+model Workflow {
+  id              String           @id @default(uuid())
+  documentId      String
+  document        Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  name            String
+  status          String           @default("Pending")
+  currentStage    Int              @default(1)
+  totalStages     Int
+  createdAt       DateTime         @default(now())
+  completedAt     DateTime?
+  actions         WorkflowAction[]
+}
+
+model WorkflowAction {
+  id          String    @id @default(uuid())
+  workflowId  String
+  workflow    Workflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  stage       Int
+  actionType  String
+  assignedTo  String
+  user        User      @relation(fields: [assignedTo], references: [id])
+  status      String    @default("Pending")
+  comments    String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
